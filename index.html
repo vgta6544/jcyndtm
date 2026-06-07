@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Enhanced Viewport for Mobile: Prevents awkward auto-zooming on inputs -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simple Stock & Sales Manager</title>
+    <!-- Tailwind CSS for lightweight, clean styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Minimal custom styling for transitions */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .low-stock { background-color: #fee2e2; } /* Red tint for low stock rows */
+        
+        /* Hide scrollbar for mobile navigation but keep functionality */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans h-screen flex flex-col">
+
+    <!-- Top Navigation (Mobile Optimized) -->
+    <nav class="bg-blue-600 text-white shadow-md flex-shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 h-auto">
+                <!-- Logo area -->
+                <div class="flex items-center space-x-3 mb-3 sm:mb-0">
+                    <span class="text-2xl">📦</span>
+                    <span class="font-bold text-xl tracking-wider">StockManager</span>
+                </div>
+                <!-- Scrollable Nav Buttons for Mobile -->
+                <div class="flex space-x-2 overflow-x-auto hide-scrollbar w-full sm:w-auto pb-1 sm:pb-0">
+                    <button onclick="ui.switchTab('dashboard')" class="nav-btn whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium bg-blue-700 hover:bg-blue-500">Dashboard</button>
+                    <button onclick="ui.switchTab('inventory')" class="nav-btn whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-500">Inventory</button>
+                    <button onclick="ui.switchTab('sales')" class="nav-btn whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-500">Sell Product</button>
+                    <button onclick="ui.switchTab('reports')" class="nav-btn whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-500">Reports</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 max-w-7xl mx-auto w-full">
+
+        <!-- 1. DASHBOARD TAB -->
+        <div id="dashboard" class="tab-content active">
+            <h2 class="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">System Overview</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-8">
+                <div class="bg-white p-5 sm:p-6 rounded-lg shadow border-l-4 border-blue-500">
+                    <h3 class="text-gray-500 text-xs sm:text-sm font-bold uppercase">Total Products</h3>
+                    <p id="dash-total-products" class="text-2xl sm:text-3xl font-bold text-gray-800 mt-2">0</p>
+                </div>
+                <div class="bg-white p-5 sm:p-6 rounded-lg shadow border-l-4 border-green-500">
+                    <h3 class="text-gray-500 text-xs sm:text-sm font-bold uppercase">Total Items in Stock</h3>
+                    <p id="dash-total-stock" class="text-2xl sm:text-3xl font-bold text-gray-800 mt-2">0</p>
+                </div>
+                <div class="bg-white p-5 sm:p-6 rounded-lg shadow border-l-4 border-red-500">
+                    <h3 class="text-gray-500 text-xs sm:text-sm font-bold uppercase">Low Stock Alerts (<= 5)</h3>
+                    <p id="dash-low-stock" class="text-2xl sm:text-3xl font-bold text-red-600 mt-2">0</p>
+                </div>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-bold mb-4 text-red-600">🚨 Action Required: Low Stock</h3>
+            <!-- Mobile-friendly scrollable table -->
+            <div class="bg-white shadow rounded-lg overflow-x-auto w-full">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                            <th class="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
+                            <th class="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Remaining Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody id="low-stock-table-body" class="bg-white divide-y divide-gray-200 text-sm sm:text-base">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. INVENTORY TAB -->
+        <div id="inventory" class="tab-content">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3 sm:gap-0">
+                <h2 class="text-xl sm:text-2xl font-bold">Inventory Management</h2>
+                <button onclick="ui.openModal('addProductModal')" class="w-full sm:w-auto bg-green-600 text-white px-4 py-3 sm:py-2 rounded shadow hover:bg-green-700 font-bold">
+                    + Add New Product
+                </button>
+            </div>
+            
+            <div class="mb-4">
+                <input type="text" id="searchInput" onkeyup="ui.renderInventory()" placeholder="🔍 Search by Product Name or SKU..." class="w-full p-3 border rounded shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-base">
+            </div>
+
+            <!-- Mobile-friendly scrollable table -->
+            <div class="bg-white shadow rounded-lg overflow-x-auto w-full">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Name</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">SKU</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Category</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Buy Price</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Sell Price</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Stock</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Status</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. SALES TAB -->
+        <div id="sales" class="tab-content">
+            <h2 class="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">🛒 Process a Sale</h2>
+            <div class="bg-white p-5 sm:p-6 rounded-lg shadow max-w-2xl mx-auto">
+                <form id="saleForm" onsubmit="event.preventDefault(); app.processSale();">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-bold mb-2">Select Product</label>
+                        <select id="sale-product" required class="w-full p-3 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-base bg-white">
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-bold mb-2">Quantity Sold</label>
+                        <input type="number" id="sale-qty" min="1" required class="w-full p-3 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-base" placeholder="e.g., 2">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded hover:bg-blue-700 text-lg shadow-lg">
+                        Complete Sale
+                    </button>
+                    <p id="sale-message" class="mt-4 text-center font-bold hidden"></p>
+                </form>
+            </div>
+        </div>
+
+        <!-- 4. REPORTS TAB -->
+        <div id="reports" class="tab-content">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3 sm:gap-0">
+                <h2 class="text-xl sm:text-2xl font-bold">📊 Sales Reports</h2>
+                <select id="report-filter" onchange="ui.renderReports()" class="w-full sm:w-auto p-3 sm:p-2 border rounded font-bold text-gray-700 bg-white text-base">
+                    <option value="all">All Time</option>
+                    <option value="daily">Today</option>
+                    <option value="weekly">Last 7 Days</option>
+                    <option value="monthly">This Month</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6">
+                <div class="bg-white p-5 sm:p-6 rounded-lg shadow border-l-4 border-indigo-500">
+                    <h3 class="text-gray-500 text-xs sm:text-sm font-bold uppercase">Total Revenue</h3>
+                    <p id="rep-revenue" class="text-2xl sm:text-3xl font-bold text-gray-800 mt-2">$0.00</p>
+                </div>
+                <div class="bg-white p-5 sm:p-6 rounded-lg shadow border-l-4 border-green-500">
+                    <h3 class="text-gray-500 text-xs sm:text-sm font-bold uppercase">Estimated Profit</h3>
+                    <p id="rep-profit" class="text-2xl sm:text-3xl font-bold text-green-600 mt-2">$0.00</p>
+                </div>
+            </div>
+
+            <!-- Mobile-friendly scrollable table -->
+            <div class="bg-white shadow rounded-lg overflow-x-auto w-full">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Date & Time</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Product</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Qty</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Revenue</th>
+                            <th class="px-4 py-3 text-left font-bold text-gray-700 whitespace-nowrap">Profit</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reports-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ADD PRODUCT MODAL (Mobile Optimized Layout) -->
+    <div id="addProductModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50 p-4">
+        <!-- Added max-h-full & overflow-y-auto so the modal scrolls on small phones -->
+        <div class="bg-white rounded-lg p-6 sm:p-8 max-w-md w-full shadow-2xl max-h-[95vh] overflow-y-auto">
+            <h2 class="text-xl sm:text-2xl font-bold mb-4">Add New Product</h2>
+            <form id="productForm" onsubmit="event.preventDefault(); app.addProduct();">
+                <!-- Changed to 1 column on mobile, 2 columns on screens sm and larger -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="block text-sm font-bold text-gray-700">Product Name</label>
+                        <input type="text" id="p-name" required class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700">SKU / Code</label>
+                        <input type="text" id="p-sku" required class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700">Category</label>
+                        <input type="text" id="p-category" placeholder="e.g. Electronics" class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700">Buy Price ($)</label>
+                        <input type="number" id="p-buy" step="0.01" required class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700">Sell Price ($)</label>
+                        <input type="number" id="p-sell" step="0.01" required class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="block text-sm font-bold text-gray-700">Initial Stock Qty</label>
+                        <input type="number" id="p-stock" required class="mt-1 w-full p-2 border rounded text-base">
+                    </div>
+                </div>
+                <div class="mt-6 flex flex-col sm:flex-row justify-end gap-3 sm:space-x-3">
+                    <button type="button" onclick="ui.closeModal('addProductModal')" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-gray-300 rounded font-bold hover:bg-gray-400">Cancel</button>
+                    <button type="submit" class="w-full sm:w-auto px-4 py-3 sm:py-2 bg-green-600 text-white rounded font-bold hover:bg-green-700">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- APPLICATION LOGIC (Modular Architecture)   -->
+    <!-- ========================================== -->
+    <script>
+        /**
+         * MODULE 1: Database Manager
+         * Handles all offline LocalStorage operations.
+         */
+        class Database {
+            get(table) {
+                return JSON.parse(localStorage.getItem(table)) || [];
+            }
+            set(table, data) {
+                localStorage.setItem(table, JSON.stringify(data));
+            }
+        }
+
+        /**
+         * MODULE 2: Inventory Manager
+         * Business logic for products.
+         */
+        class Inventory {
+            constructor(db) {
+                this.db = db;
+                this.products = this.db.get('erp_products');
+            }
+            addProduct(product) {
+                product.id = Date.now().toString(); // Generate simple unique ID
+                this.products.push(product);
+                this.save();
+            }
+            deleteProduct(id) {
+                this.products = this.products.filter(p => p.id !== id);
+                this.save();
+            }
+            deductStock(id, qty) {
+                const product = this.products.find(p => p.id === id);
+                if (product && product.stock >= qty) {
+                    product.stock -= qty;
+                    this.save();
+                    return true;
+                }
+                return false;
+            }
+            getProducts() {
+                return this.products;
+            }
+            save() {
+                this.db.set('erp_products', this.products);
+            }
+        }
+
+        /**
+         * MODULE 3: Sales Manager
+         * Business logic for processing and recording sales.
+         */
+        class Sales {
+            constructor(db, inventory) {
+                this.db = db;
+                this.inventory = inventory;
+                this.records = this.db.get('erp_sales');
+            }
+            processSale(productId, qty) {
+                const product = this.inventory.getProducts().find(p => p.id === productId);
+                if (!product) return { success: false, msg: "Product not found." };
+                
+                if (this.inventory.deductStock(productId, qty)) {
+                    const revenue = product.sellPrice * qty;
+                    const cost = product.buyPrice * qty;
+                    const profit = revenue - cost;
+
+                    const saleRecord = {
+                        id: Date.now().toString(),
+                        productId: product.id,
+                        productName: product.name,
+                        qty: qty,
+                        revenue: revenue,
+                        profit: profit,
+                        date: new Date().toISOString()
+                    };
+
+                    this.records.push(saleRecord);
+                    this.db.set('erp_sales', this.records);
+                    return { success: true, msg: `Successfully sold ${qty} x ${product.name}` };
+                } else {
+                    return { success: false, msg: `Not enough stock! Only ${product.stock} left.` };
+                }
+            }
+            getRecords() {
+                return this.records;
+            }
+        }
+
+        /**
+         * MODULE 4: UI Controller
+         * Handles DOM updates, View Switching, and Charting logic.
+         */
+        class UI {
+            constructor(inventory, sales) {
+                this.inventory = inventory;
+                this.sales = sales;
+            }
+
+            switchTab(tabId) {
+                document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+                document.getElementById(tabId).classList.add('active');
+                
+                // Update nav button styling
+                document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('bg-blue-700'));
+                event.target.classList.add('bg-blue-700');
+
+                // Refresh views dynamically based on the opened tab
+                if (tabId === 'dashboard') this.renderDashboard();
+                if (tabId === 'inventory') this.renderInventory();
+                if (tabId === 'sales') this.renderSalesDropdown();
+                if (tabId === 'reports') this.renderReports();
+            }
+
+            openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+            closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+            renderDashboard() {
+                const products = this.inventory.getProducts();
+                const totalProducts = products.length;
+                const totalStock = products.reduce((sum, p) => sum + parseInt(p.stock), 0);
+                const lowStockProducts = products.filter(p => p.stock <= 5);
+
+                document.getElementById('dash-total-products').innerText = totalProducts;
+                document.getElementById('dash-total-stock').innerText = totalStock;
+                document.getElementById('dash-low-stock').innerText = lowStockProducts.length;
+
+                const tbody = document.getElementById('low-stock-table-body');
+                tbody.innerHTML = lowStockProducts.length === 0 
+                    ? `<tr><td colspan="3" class="px-4 sm:px-6 py-4 text-center text-gray-500">All stock levels are healthy! ✅</td></tr>`
+                    : lowStockProducts.map(p => `
+                        <tr class="low-stock">
+                            <td class="px-4 sm:px-6 py-4 whitespace-nowrap font-bold">${p.name}</td>
+                            <td class="px-4 sm:px-6 py-4 whitespace-nowrap">${p.sku}</td>
+                            <td class="px-4 sm:px-6 py-4 whitespace-nowrap font-bold text-red-600">${p.stock}</td>
+                        </tr>
+                    `).join('');
+            }
+
+            renderInventory() {
+                const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+                const products = this.inventory.getProducts().filter(p => 
+                    p.name.toLowerCase().includes(searchTerm) || p.sku.toLowerCase().includes(searchTerm)
+                );
+
+                const tbody = document.getElementById('inventory-table-body');
+                tbody.innerHTML = products.map(p => {
+                    const isLow = p.stock <= 5;
+                    const statusHtml = isLow 
+                        ? `<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Low Stock</span>`
+                        : `<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">In Stock</span>`;
+                    
+                    return `
+                    <tr class="${isLow ? 'low-stock' : 'hover:bg-gray-50'}">
+                        <td class="px-4 py-3 whitespace-nowrap font-medium text-gray-900">${p.name}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-gray-500">${p.sku}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-gray-500">${p.category || '-'}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">$${parseFloat(p.buyPrice).toFixed(2)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">$${parseFloat(p.sellPrice).toFixed(2)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap font-bold ${isLow ? 'text-red-600' : 'text-gray-900'}">${p.stock}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">${statusHtml}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <button onclick="app.deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 font-bold p-2 bg-red-50 rounded sm:bg-transparent">🗑️ Delete</button>
+                        </td>
+                    </tr>
+                    `;
+                }).join('');
+            }
+
+            renderSalesDropdown() {
+                const select = document.getElementById('sale-product');
+                const products = this.inventory.getProducts().filter(p => p.stock > 0);
+                select.innerHTML = `<option value="">-- Choose a Product --</option>` + 
+                    products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stock} | Price: $${p.sellPrice})</option>`).join('');
+            }
+
+            renderReports() {
+                const filter = document.getElementById('report-filter').value;
+                let records = this.sales.getRecords();
+                
+                // Filtering Logic
+                const now = new Date();
+                if (filter === 'daily') {
+                    records = records.filter(r => new Date(r.date).toDateString() === now.toDateString());
+                } else if (filter === 'weekly') {
+                    const sevenDaysAgo = new Date(now.setDate(now.getDate() - 7));
+                    records = records.filter(r => new Date(r.date) >= sevenDaysAgo);
+                } else if (filter === 'monthly') {
+                    records = records.filter(r => {
+                        const d = new Date(r.date);
+                        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                    });
+                }
+
+                // Sorting newest first
+                records.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+                // Calculate Totals
+                const totalRev = records.reduce((sum, r) => sum + r.revenue, 0);
+                const totalProf = records.reduce((sum, r) => sum + r.profit, 0);
+
+                document.getElementById('rep-revenue').innerText = `$${totalRev.toFixed(2)}`;
+                document.getElementById('rep-profit').innerText = `$${totalProf.toFixed(2)}`;
+
+                const tbody = document.getElementById('reports-table-body');
+                tbody.innerHTML = records.map(r => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 whitespace-nowrap text-gray-500">${new Date(r.date).toLocaleString()}</td>
+                        <td class="px-4 py-3 whitespace-nowrap font-medium text-gray-900">${r.productName}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-gray-500">${r.qty}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-blue-600 font-bold">$${r.revenue.toFixed(2)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-green-600 font-bold">$${r.profit.toFixed(2)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            showMessage(elId, msg, isSuccess) {
+                const el = document.getElementById(elId);
+                el.innerText = msg;
+                el.className = `mt-4 text-center font-bold p-3 rounded ${isSuccess ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'} block`;
+                setTimeout(() => el.classList.add('hidden'), 3000);
+            }
+        }
+
+        /**
+         * MAIN APPLICATION WRAPPER
+         * Orchestrates events from HTML connecting to the Modules.
+         */
+        const db = new Database();
+        const inventory = new Inventory(db);
+        const sales = new Sales(db, inventory);
+        const ui = new UI(inventory, sales);
+
+        const app = {
+            init: function() {
+                ui.renderDashboard(); // First load view
+            },
+            addProduct: function() {
+                const product = {
+                    name: document.getElementById('p-name').value,
+                    sku: document.getElementById('p-sku').value,
+                    category: document.getElementById('p-category').value,
+                    buyPrice: parseFloat(document.getElementById('p-buy').value),
+                    sellPrice: parseFloat(document.getElementById('p-sell').value),
+                    stock: parseInt(document.getElementById('p-stock').value)
+                };
+                inventory.addProduct(product);
+                document.getElementById('productForm').reset();
+                ui.closeModal('addProductModal');
+                ui.renderInventory();
+                ui.renderDashboard();
+            },
+            deleteProduct: function(id) {
+                if(confirm("Are you sure you want to delete this product?")) {
+                    inventory.deleteProduct(id);
+                    ui.renderInventory();
+                    ui.renderDashboard();
+                }
+            },
+            processSale: function() {
+                const productId = document.getElementById('sale-product').value;
+                const qty = parseInt(document.getElementById('sale-qty').value);
+                
+                if (!productId) {
+                    ui.showMessage('sale-message', 'Please select a product first.', false);
+                    return;
+                }
+
+                const result = sales.processSale(productId, qty);
+                ui.showMessage('sale-message', result.msg, result.success);
+
+                if (result.success) {
+                    document.getElementById('saleForm').reset();
+                    ui.renderSalesDropdown(); // update stock info in dropdown
+                    ui.renderDashboard(); // update low stock alerts quietly
+                }
+            }
+        };
+
+        // Bootstrap App
+        window.onload = app.init;
+
+    </script>
+</body>
+</html>
